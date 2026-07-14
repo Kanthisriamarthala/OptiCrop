@@ -87,7 +87,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="js/script.js"></script>
     <script>
-    var API_BASE = window.API_BASE || "http://127.0.0.1:5000";
+    var API_BASE = window.API_BASE || "https://opticrop-68s7.onrender.com";
 
     document.addEventListener('DOMContentLoaded', function() {
         loadDashboard();
@@ -123,7 +123,6 @@
         var metrics = data.metrics;
         var stats = data.stats;
         var charts = data.charts;
-        var modelNames = [], accuracyData = [], precisionData = [], recallData = [], f1Data = [];
 
         if (metrics) {
             var best = metrics.best_model;
@@ -137,6 +136,9 @@
                 summaryCard('bi-thermometer-half', 'Avg Temperature', (stats ? stats.avg_temperature + '\u00B0C' : '-')) +
                 summaryCard('bi-cloud-rain', 'Avg Rainfall', (stats ? stats.avg_rainfall + ' mm' : '-')) +
                 '</div>';
+
+            var modelNames = [];
+            var accuracyData = [], precisionData = [], recallData = [], f1Data = [];
 
             html += '<div class="row mb-4"><div class="col-12"><div class="card"><div class="card-body">' +
                 '<h4><i class="bi bi-bar-chart-fill"></i> Model Performance Comparison</h4>' +
@@ -172,10 +174,16 @@
                 '<h4><i class="bi bi-bar-chart"></i> Model Comparison Chart</h4>' +
                 '<div class="chart-container"><canvas id="modelComparisonChart"></canvas></div>' +
                 '</div></div></div></div>';
+
+            container.innerHTML = html;
+
+            renderChart(modelNames, accuracyData, precisionData, recallData, f1Data);
+
+            html = container.innerHTML;
         }
 
         if (stats) {
-            html += '<div class="row g-4 mb-4">' +
+            var extraHtml = '<div class="row g-4 mb-4">' +
                 '<div class="col-md-6"><div class="card h-100"><div class="card-body">' +
                 '<h5><i class="bi bi-info-circle"></i> Dataset Statistics</h5>' +
                 '<table class="table table-sm mt-3"><tbody>' +
@@ -194,8 +202,10 @@
                 '<tr><td>Avg N / P / K</td><td class="fw-bold">' + (stats.avg_n || '-') + ' / ' + (stats.avg_p || '-') + ' / ' + (stats.avg_k || '-') + '</td><td></td><td></td></tr>' +
                 '</tbody></table></div></div></div></div>';
 
+            container.innerHTML += extraHtml;
+
             if (stats.top_correlations && stats.top_correlations.length > 0) {
-                html += '<div class="row mb-4"><div class="col-12"><div class="card"><div class="card-body">' +
+                var corrHtml = '<div class="row mb-4"><div class="col-12"><div class="card"><div class="card-body">' +
                     '<h5><i class="bi bi-link-45deg"></i> Feature Correlation Insights</h5>' +
                     '<p class="text-muted">Top 5 strongest feature correlations in the dataset:</p>' +
                     '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Feature Pair</th><th>Correlation</th><th>Strength</th></tr></thead><tbody>';
@@ -204,15 +214,16 @@
                     var absVal = Math.abs(c.value);
                     var badge = absVal >= 0.7 ? 'bg-success' : (absVal >= 0.4 ? 'bg-warning text-dark' : 'bg-secondary');
                     var strength = absVal >= 0.7 ? 'Strong' : (absVal >= 0.4 ? 'Moderate' : 'Weak');
-                    html += '<tr><td>' + c.pair + '</td><td class="fw-bold">' + c.value.toFixed(3) + '</td>' +
+                    corrHtml += '<tr><td>' + c.pair + '</td><td class="fw-bold">' + c.value.toFixed(3) + '</td>' +
                         '<td><span class="badge ' + badge + '">' + strength + '</span></td></tr>';
                 }
-                html += '</tbody></table></div></div></div></div></div>';
+                corrHtml += '</tbody></table></div></div></div></div></div>';
+                container.innerHTML += corrHtml;
             }
 
             if (metrics && metrics.kmeans) {
                 var km = metrics.kmeans;
-                html += '<div class="row mb-4"><div class="col-12"><div class="card border-warning"><div class="card-body">' +
+                container.innerHTML += '<div class="row mb-4"><div class="col-12"><div class="card border-warning"><div class="card-body">' +
                     '<h5><i class="bi bi-diagram-3"></i> K-Means Cluster Analysis <span class="badge bg-warning text-dark ms-2">For Exploratory Use Only</span></h5>' +
                     '<p class="text-muted">Unsupervised learning applied to the dataset for discovering natural groupings. <strong>Not used for crop prediction</strong> \u2014 the supervised Random Forest classifier handles that.</p>' +
                     '<div class="row g-3">' +
@@ -240,22 +251,18 @@
                 { key: 'kmeans_clusters', icon: 'bi-diagram-3', label: 'K-Means Clusters (Exploratory)' },
             ];
 
-            html += '<div class="row g-4">';
+            var chartHtml = '<div class="row g-4">';
             for (var i = 0; i < chartList.length; i++) {
-                html += chartCard(chartList[i], charts, false);
+                chartHtml += chartCard(chartList[i], charts, false);
             }
-            html += '</div><div class="row g-4 mt-2">';
+            chartHtml += '</div><div class="row g-4 mt-2">';
             for (var i = 0; i < fullCharts.length; i++) {
-                html += chartCard(fullCharts[i], charts, true);
+                chartHtml += chartCard(fullCharts[i], charts, true);
             }
-            html += '</div>';
+            chartHtml += '</div>';
+            container.innerHTML += chartHtml;
         } else {
-            html += '<div class="alert alert-info"><i class="bi bi-info-circle-fill"></i> Charts are being generated. Please refresh the page in a moment.</div>';
-        }
-
-        container.innerHTML = html;
-        if (modelNames.length) {
-            renderChart(modelNames, accuracyData, precisionData, recallData, f1Data);
+            container.innerHTML += '<div class="alert alert-info"><i class="bi bi-info-circle-fill"></i> Charts are being generated. Please refresh the page in a moment.</div>';
         }
     }
 
@@ -268,8 +275,7 @@
 
     function chartCard(item, charts, fullWidth) {
         var colClass = fullWidth ? 'col-12' : 'col-md-6';
-        var relPath = charts[item.key];
-        var imgSrc = relPath ? API_BASE + relPath : ('images/' + item.key + '.png');
+        var imgSrc = charts[item.key] || ('images/' + item.key + '.png');
         return '<div class="' + colClass + '"><div class="card chart-card h-100"><div class="card-body">' +
             '<h5><i class="bi ' + item.icon + '"></i> ' + item.label + '</h5>' +
             '<img src="' + imgSrc + '" alt="' + item.label + '" class="img-fluid chart-img" ' +
